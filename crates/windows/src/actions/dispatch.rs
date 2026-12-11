@@ -20,7 +20,7 @@ mod imp {
         NativeHandle,
     };
 
-    use crate::actions::click::click_steps;
+    use crate::actions::click::{ClickActivationPolicy, click_steps};
     use crate::actions::disclosure::disclosure_steps;
     use crate::actions::focus::focus_element;
     use crate::actions::physical_click::{
@@ -51,14 +51,21 @@ mod imp {
         corroborate_verified_process(element)?;
         match &request.action {
             Action::Click => {
-                let steps = click_steps(element, request.policy, deadline)?;
+                let steps = click_steps(
+                    element,
+                    request.policy,
+                    deadline,
+                    ClickActivationPolicy::ClassifiedByRef,
+                )?;
                 Ok(ActionResult::from_execution(&request.action, steps))
             }
             Action::SetFocus => focus_element(element, &request, deadline),
             Action::ScrollTo => execute_scroll_to(handle, request.policy, lease),
             Action::TypeText(text) => {
-                let steps = type_text_steps(element, text, request.policy, deadline)?;
-                Ok(ActionResult::from_execution(&request.action, steps))
+                let execution =
+                    type_text_steps(element, text, request.policy, request.typing_mode, deadline)?;
+                let result = ActionResult::from_execution(&request.action, execution.steps);
+                execution.typing.apply(result)
             }
             Action::PressKey(combo) => {
                 let steps = press_key_element_steps(element, combo, request.policy, deadline)?;
